@@ -1,0 +1,35 @@
+name: Compilar ColorFoto Windows
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compilar
+        run: |
+          Z=$(ls -t *.zip 2>/dev/null | head -1)
+          if [ -z "$Z" ]; then echo "::error::Falta subir ColorFoto.zip"; exit 1; fi
+          python -m zipfile -e "$Z" fuente
+          S=$(find fuente -path "*escritorio/compilar.sh" | head -1)
+          if [ -z "$S" ]; then echo "::error::Este zip no trae la version de Windows"; exit 1; fi
+          bash "$S" "${{ github.run_number }}"
+          echo "SALIDA=$(dirname "$S")/salida" >> "$GITHUB_ENV"
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "windows-${{ github.run_number }}" "$SALIDA"/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "ColorFoto Windows ${{ github.run_number }}" --notes "Descarga ColorFoto-Windows-instalador.exe. Si no aparece, usa ColorFoto-Windows-portable.zip: descomprímelo y abre ColorFoto.exe."
